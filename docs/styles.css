@@ -1,18 +1,14 @@
 @font-face {
+  font-family: "Lianxia Lettering";
+  src: url("./assets/lianxia-lettering.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
   font-family: "Guanyin Fangsong";
   src: url("./assets/guanyin-fangsong.woff2") format("woff2");
   font-weight: 400;
   font-display: swap;
-}
-/* 瘦金书使用设备本地字库，网页自带首页题字及仿宋回退。 */
-@font-face {
-  font-family: "Shoujin Local";
-  src: local("方正赵佶瘦金书"), local("FZZhaoJiShouJinShu-S01"),
-       local("方正瘦金书简体"), local("FZShouJinShu-S10S"),
-       local("汉仪瘦金书简"), local("HYShouJinShuJ"),
-       local("华康瘦金体W3"), local("DFShouJin-GB W3"),
-       local("点字瘦金书"), local("IdeaFonts-ShouJinShu");
-  font-weight: 400;
 }
 :root {
   color-scheme: light;
@@ -26,7 +22,7 @@
   --red-hover: #81321b;
   --red-dark: #6d2a16;
   --ivory: #fff7e9;
-  --display: "Shoujin Local", "Guanyin Fangsong", "FangSong", "Songti SC", "STSong", SimSun, serif;
+  --display: "Guanyin Fangsong", "FangSong", "Songti SC", "STSong", SimSun, serif;
   --type-detail: .75rem;
   --type-label: .875rem;
   --type-body: 1rem;
@@ -325,7 +321,7 @@ body { background: radial-gradient(ellipse at 49% 43%, #eee2cd, #d1bea0); }
   margin: 0;
   writing-mode: vertical-rl;
   color: #2b221a;
-  font: 400 var(--type-cover)/1.16 var(--display);
+  font: 400 var(--type-cover)/1.13 "Lianxia Lettering", var(--display);
   letter-spacing: .12em;
   text-shadow: 0 1px 1px #76502b17;
 }
