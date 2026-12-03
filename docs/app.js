@@ -7,6 +7,8 @@ const TEMPLE_POSTER = "./assets/temple-poster.webp";
 const SIGN_VERSION = 'iowi/guanyin@' + SIGN_SOURCE.commit.slice(0, 12);
 const TEMPLE_SETTLED_POSTER = "./assets/temple-settled.webp";
 const TEMPLE_BREATH_POSTER = "./assets/temple-breath.webp";
+const TEMPLE_READY_POSTER = "./assets/temple-ready.webp";
+const WASH_POSTER = "./assets/wash-poster.webp";
 const SIGN_INDEX = new Map(SIGN_BANK.map(lot => [lot.id, lot]));
 const KEY = 'guanyin-ritual-records-v2';
 const LEGACY_KEY = 'guanyin-final-records-v1';
@@ -19,6 +21,7 @@ const LOTUS_WAIT_BREATH_TIME = 5600;
 const CONTEMPLATION_TIME = LOTUS_OPEN_TIME + LOTUS_BREATH_TIME;
 const STICK_FALL_TIME = 640;
 const CONTEMPLATION_LINES = ['合掌默祷', '默念所求'];
+const WASH_START = 0.3;
 const WASH_HOLD = 5.4;
 const BREATH_CUES = [[0.7, '吸气', 1], [2.9, '停顿', 1], [3.8, '呼气', 1], [6.8, '吸气', 2], [9.3, '停顿', 2], [10.3, '呼气', 2], [13.3, '吸气', 3], [15.8, '停顿', 3], [16.8, '呼气', 3], [19.9, '净心已毕', 4]];
 const app = document.querySelector('#app');
@@ -557,7 +560,7 @@ function washPage() {
     ${ritualProgress('wash')}
     <div class="rite-body">
       <header class="rite-heading"><h1 id="wash-title">净手</h1><p>入殿之前，先以清水净手。</p></header>
-      <div class="rite-visual"><video class="rite-video" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"></video></div>
+      <div class="rite-visual"><video class="rite-video" poster="${WASH_POSTER}" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"></video></div>
       <div class="rite-note">
         ${lotusAction('净手', 'wash')}
         <p class="rite-status" id="wash-status" aria-live="polite"></p>
@@ -590,7 +593,6 @@ function incensePage() {
 const TEMPLE_CUES = {
   incenseStart: 0,
   incenseEnd: 6.2,
-  prayAt: 8.4,
   drawStart: 10.55,
   landTap: 16.45,
   settledAt: 19.35
@@ -604,6 +606,7 @@ function templePage() {
     <div class="temple-progress"></div>
     <div class="temple-stage" aria-hidden="true">
       <video class="temple-video" poster="${TEMPLE_POSTER}" muted playsinline preload="auto" disablepictureinpicture disableremoteplayback></video>
+      <img class="temple-ready" alt="" hidden>
       <img class="temple-still" alt="" hidden>
       <div class="temple-scrim-top"></div>
       <div class="temple-scrim-bottom"></div>
@@ -631,7 +634,6 @@ function releaseTemple() {
   const run = temple;
   temple = null;
   cancelAnimationFrame(run.raf);
-  clearTimeout(run.timer);
   run.video.pause();
   run.breathVideo.pause();
   releaseVideoAudio(run.video);
@@ -645,9 +647,15 @@ function releaseTemple() {
 function seekTemple(run, time) {
   run.seekAt = time;
   if (!run.mediaUnavailable && run.video.readyState >= 1) {
-    run.video.currentTime = time;
+    if (run.video.currentTime !== time) run.video.currentTime = time;
     run.seekAt = undefined;
   }
+}
+
+function prepareDrawPlayback(run) {
+  if (!run.readyFrame.naturalWidth) return;
+  run.readyFrame.hidden = false;
+  if (!reduced()) seekTemple(run, TEMPLE_CUES.drawStart);
 }
 
 function showSettledPoster(run) {
@@ -751,11 +759,11 @@ function setTempleStage(run, stage) {
   if (temple !== run) return;
   if (stage === 'breathing' && reduced()) stage = 'breath-ready';
   cancelAnimationFrame(run.raf);
-  clearTimeout(run.timer);
   run.raf = 0;
   run.breathVideo.pause();
   run.stage = stage;
   run.element.dataset.stage = stage;
+  if (stage !== 'contemplation' && stage !== 'ritual-drawing') run.readyFrame.hidden = true;
   run.actions.replaceChildren();
   run.sublinks.replaceChildren();
 
@@ -778,7 +786,7 @@ function setTempleStage(run, stage) {
       return;
     }
     if (reduced() || run.mediaUnavailable) {
-      run.timer = setTimeout(() => setTempleStage(run, 'breathing'), 380);
+      setTempleStage(run, 'breathing');
       return;
     }
     startTemplePlayback(run, TEMPLE_CUES.incenseStart);
@@ -793,7 +801,6 @@ function setTempleStage(run, stage) {
     run.video.pause();
 
     if (stage === 'breath-ready') {
-      seekTemple(run, TEMPLE_CUES.prayAt);
       run.subtitle.textContent = '想好这次要问的一件事。';
       run.actions.innerHTML = lotusAction('禀告所求', 'temple-breath-next');
       return;
@@ -823,7 +830,7 @@ function setTempleStage(run, stage) {
     run.subtitle.textContent = '一事一问，也可只在心里默念。';
     showRequestForm(run);
     run.video.pause();
-    seekTemple(run, TEMPLE_CUES.prayAt);
+    prepareDrawPlayback(run);
     return;
   }
 
@@ -895,6 +902,7 @@ function checkTemplePlayback(run, now) {
     return;
   }
   if (run.stage === 'ritual-drawing' && !run.video.seeking) {
+    if (time > TEMPLE_CUES.drawStart) run.readyFrame.hidden = true;
     if (!run.landedTap && time >= TEMPLE_CUES.landTap) {
       run.landedTap = true;
       if (run.video.muted) woodTap(true);
@@ -949,6 +957,7 @@ function mountTemple(initialStage) {
     element,
     video: element.querySelector('.temple-video'),
     breathVideo: element.querySelector('.temple-meditation video'),
+    readyFrame: element.querySelector('.temple-ready'),
     still: element.querySelector('.temple-still'),
     title: element.querySelector('#temple-title'),
     subtitle: element.querySelector('#temple-subtitle'),
@@ -960,8 +969,7 @@ function mountTemple(initialStage) {
     stillReady: false,
     mediaUnavailable: false,
     saving: false,
-    raf: 0,
-    timer: 0
+    raf: 0
   };
   temple = run;
   run.video.addEventListener('loadedmetadata', () => {
@@ -977,7 +985,13 @@ function mountTemple(initialStage) {
   run.breathVideo.addEventListener('ended', () => {
     if (temple === run && run.stage === 'breathing') setTempleStage(run, 'breath-ready');
   });
-  if (initialStage !== 'ritual-settled') run.video.src = mediaURL('temple');
+  if (initialStage !== 'ritual-settled') {
+    run.video.src = mediaURL('temple');
+    run.readyFrame.src = TEMPLE_READY_POSTER;
+    run.readyFrame.decode().then(() => {
+      if (temple === run && run.stage === 'contemplation' && run.readyFrame.hidden) prepareDrawPlayback(run);
+    }).catch(() => {});
+  }
   if (initialStage === 'incense' && !reduced()) run.breathVideo.src = mediaURL('purify');
   setTempleStage(run, initialStage);
 }
@@ -1025,7 +1039,6 @@ function mediaURL(name) {
 }
 
 const videoAudioChannels = new WeakMap();
-const VIDEO_EXIT_FADE = 0.24;
 
 function connectVideoAudio(video) {
   const existing = videoAudioChannels.get(video);
@@ -1035,7 +1048,7 @@ function connectVideoAudio(video) {
     const source = audio.createMediaElementSource(video);
     source.connect(gain);
     gain.connect(audio.destination);
-    const channel = { source, gain, exitTimer: 0 };
+    const channel = { source, gain };
     videoAudioChannels.set(video, channel);
     return channel;
   } catch {
@@ -1046,7 +1059,7 @@ function connectVideoAudio(video) {
 function playVideo(video) {
   video.muted = !prefs.sound;
   const channel = prefs.sound ? connectVideoAudio(video) : videoAudioChannels.get(video);
-  if (channel && !channel.exitTimer) {
+  if (channel) {
     channel.gain.gain.cancelScheduledValues(audio.currentTime);
     channel.gain.gain.value = video.muted ? 0 : 1;
   }
@@ -1058,30 +1071,9 @@ function playVideo(video) {
   });
 }
 
-function leaveRitualAudio(action) {
-  const video = temple?.stage === 'breathing' ? temple.breathVideo : temple?.video ?? rite?.video;
-  const channel = video && videoAudioChannels.get(video);
-  if (!channel || video.paused || video.muted || audio.state !== 'running') {
-    action();
-    return;
-  }
-  if (channel.exitTimer) return;
-
-  const gain = channel.gain.gain;
-  const now = audio.currentTime;
-  gain.cancelScheduledValues(now);
-  gain.setValueAtTime(gain.value, now);
-  gain.linearRampToValueAtTime(0, now + VIDEO_EXIT_FADE);
-  channel.exitTimer = setTimeout(() => {
-    channel.exitTimer = 0;
-    action();
-  }, VIDEO_EXIT_FADE * 1000);
-}
-
 function releaseVideoAudio(video) {
   const channel = videoAudioChannels.get(video);
   if (!channel) return;
-  clearTimeout(channel.exitTimer);
   channel.source.disconnect();
   channel.gain.disconnect();
   videoAudioChannels.delete(video);
@@ -1238,6 +1230,9 @@ function mountWash() {
     timer: 0
   };
   rite = run;
+  run.video.addEventListener('loadedmetadata', () => {
+    if (rite === run && !run.done) run.video.currentTime = WASH_START;
+  }, { once: true });
   run.video.src = mediaURL('wash');
   run.video.addEventListener('timeupdate', () => {
     if (run.video.currentTime >= WASH_HOLD) completeWash(run);
@@ -1267,7 +1262,8 @@ function completeWash(run) {
   run.status.textContent = '双手已净，入殿敬香';
   run.element.querySelector('[data-action="skip-wash"]').hidden = true;
   if (prefs.vibration && !document.hidden) navigator.vibrate?.(22);
-  run.timer = setTimeout(() => { if (rite === run) go('incense'); }, reduced() ? 500 : 750);
+  if (reduced()) go('incense');
+  else run.timer = setTimeout(() => { if (rite === run) go('incense'); }, 220);
 }
 
 
@@ -1714,7 +1710,7 @@ app.addEventListener('click', event => {
   if (control.dataset.go) {
     const next = control.dataset.go;
     if (next === 'journal' && currentPage === 'home') month = dayKey().slice(0, 7);
-    leaveRitualAudio(() => { if (control.isConnected) go(next); });
+    go(next);
     return;
   }
   if (control.dataset.record) {
@@ -1747,14 +1743,14 @@ app.addEventListener('click', event => {
       if (rite?.kind === 'wash') startWash(rite);
       break;
     case 'skip-wash':
-      leaveRitualAudio(() => { if (control.isConnected && !rite?.done) go('incense'); });
+      if (!rite?.done) go('incense');
       break;
     case 'temple-incense':
       if (temple?.stage === 'incense') { makeAudio(); setTempleStage(temple, 'incense-playing'); }
       break;
     case 'temple-skip-incense':
       if (temple?.stage === 'incense' || temple?.stage === 'incense-playing') {
-        leaveRitualAudio(() => { if (control.isConnected) setTempleStage(temple, 'breathing'); });
+        setTempleStage(temple, 'breathing');
       }
       break;
     case 'clear-request-topic':
@@ -1768,7 +1764,7 @@ app.addEventListener('click', event => {
       break;
     case 'temple-breath-next':
       if (temple?.stage === 'breathing' || temple?.stage === 'breath-ready') {
-        leaveRitualAudio(() => { if (control.isConnected) setTempleStage(temple, 'contemplation'); });
+        setTempleStage(temple, 'contemplation');
       }
       break;
     case 'temple-back-breath':

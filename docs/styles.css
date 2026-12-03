@@ -87,7 +87,8 @@ a { color: inherit; }
   mix-blend-mode: multiply;
   opacity: .22;
 }
-.app-screen.entering { animation: page-in .3s ease both; }
+.app-screen.entering { animation: screen-in .16s ease-out both; }
+@keyframes screen-in { from { opacity: .85; } to { opacity: 1; } }
 @keyframes page-in { from { opacity: .4; } to { opacity: 1; } }
 .paper {
   display: grid;
@@ -1252,19 +1253,20 @@ body { background: radial-gradient(ellipse at 49% 43%, #eee2cd, #d1bea0); }
   background: #d8c8ae;
   overflow: hidden;
 }
-.temple-video, .temple-still {
+.temple-video, .temple-still, .temple-ready {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center 48%;
   display: block;
   pointer-events: none;
-  transition: filter .45s ease, transform .55s ease;
+  transition: filter .22s ease-out, transform .24s ease-out;
 }
 .temple-still { transition: none; }
+.temple-ready { position: absolute; inset: 0; }
 /* Keep the figure and the cup in view as the camera moves closer. */
-.temple :is(.temple-video, .temple-still) { transform-origin: 75% 66%; }
-.temple:is([data-stage="ritual-drawing"], [data-stage="ritual-settled"]) :is(.temple-video, .temple-still) {
+.temple :is(.temple-video, .temple-still, .temple-ready) { transform-origin: 75% 66%; }
+.temple:is([data-stage="ritual-drawing"], [data-stage="ritual-settled"]) :is(.temple-video, .temple-still, .temple-ready) {
   transform: scale(1.17);
 }
 .temple:has(.intention-sheet[open]) .temple-video {
@@ -1377,7 +1379,7 @@ body { background: radial-gradient(ellipse at 49% 43%, #eee2cd, #d1bea0); }
 .temple-sublinks .text-link { min-height: 40px; }
 .temple[data-stage="ritual-drawing"] .temple-note { pointer-events: none; }
 .temple[data-stage="ritual-drawing"] .temple-scrim-bottom { opacity: .4; }
-.reduce-motion .temple-video { transition: none; }
+.reduce-motion :is(.temple-video, .temple-ready) { transition: none; }
 
 .sign-result .paper-content {
   align-content: start;
@@ -1518,7 +1520,7 @@ body { background: radial-gradient(ellipse at 49% 43%, #eee2cd, #d1bea0); }
   opacity: 0;
   pointer-events: none;
   background: radial-gradient(ellipse at 50% 48%, #4b3929 13%, #302419ee 64%, #291f16ec);
-  transition: opacity .65s ease-in-out;
+  transition: opacity .2s ease-out;
 }
 .temple-meditation video {
   display: block;
