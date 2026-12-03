@@ -6,7 +6,7 @@
 
 ## 在线体验
 
-GitHub Pages 从 `main` 分支的 `docs/` 发布。静态网页支持摇签、签册与白话简读。
+[打开莲下问签](https://emily777fj-web.github.io/chouqian/)。静态网页支持摇签、签册与白话简读。
 
 ## 本地运行
 
