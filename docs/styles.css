@@ -861,14 +861,11 @@ body { background: radial-gradient(ellipse at 49% 43%, #eee2cd, #d1bea0); }
 .read-sign-button:focus-visible { outline: 2px solid #8d3d29; outline-offset: 4px; }
 .read-sign-button:active { transform: translateY(1px); }
 @media (hover:hover) { .read-sign-button:hover { filter: brightness(1.10); } }
-.sign-page.is-unfolding .sign-leaf { animation: unfold-sign .58s cubic-bezier(.29,.69,.29,1) both; }
-.sign-page.is-unfolding .sign-ink { animation: set-ink .42s .13s ease-out both; }
+.sign-page.is-unfolding .sign-leaf { animation: unfold-sign .28s ease-out both; }
 @keyframes unfold-sign {
-  0% { clip-path: inset(0 -27px 94% -27px); transform: translateY(-5px); }
-  87% { clip-path: inset(-3px -27px -8px -27px); }
-  100% { clip-path: inset(-20px -32px -40px -32px); transform: translateY(0); }
+  from { opacity: .72; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-@keyframes set-ink { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .paper.reading-page {
   background: radial-gradient(ellipse at 40% 19%, #faf4e9, #f4ecdd 74%, #eee2cf);
 }
@@ -1022,7 +1019,7 @@ body { background: radial-gradient(ellipse at 49% 43%, #eee2cd, #d1bea0); }
 .toast { z-index: 5; }
 .reduce-motion .app-screen, .reduce-motion .menu-sheet, .reduce-motion .contemplation-actions, .reduce-motion .lot-ticket { animation: none; }
 .reduce-motion .ritual[data-phase="ready"] .bamboo-target, .reduce-motion .ritual[data-phase="commit"] .bamboo-target { animation: none; transform: translate(-50%, -15px); }
-.reduce-motion .sign-page.is-unfolding .sign-leaf, .reduce-motion .sign-page.is-unfolding .sign-ink { animation: none; }
+.reduce-motion .sign-page.is-unfolding .sign-leaf { animation: none; }
 
 @media (max-width: 560px), (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
   :root {
@@ -1264,6 +1261,7 @@ body { background: radial-gradient(ellipse at 49% 43%, #eee2cd, #d1bea0); }
   pointer-events: none;
   transition: filter .45s ease, transform .55s ease;
 }
+.temple-still { transition: none; }
 /* Keep the figure and the cup in view as the camera moves closer. */
 .temple :is(.temple-video, .temple-still) { transform-origin: 75% 66%; }
 .temple:is([data-stage="ritual-drawing"], [data-stage="ritual-settled"]) :is(.temple-video, .temple-still) {
@@ -1379,10 +1377,7 @@ body { background: radial-gradient(ellipse at 49% 43%, #eee2cd, #d1bea0); }
 .temple-sublinks .text-link { min-height: 40px; }
 .temple[data-stage="ritual-drawing"] .temple-note { pointer-events: none; }
 .temple[data-stage="ritual-drawing"] .temple-scrim-bottom { opacity: .4; }
-.temple[data-stage="ritual-settled"] .ritual-lotus { animation: page-in .38s ease both; }
-.reduce-motion .temple-video,
-.reduce-motion .temple-still,
-.reduce-motion .temple[data-stage="ritual-settled"] .ritual-lotus { transition: none; animation: none; }
+.reduce-motion .temple-video { transition: none; }
 
 .sign-result .paper-content {
   align-content: start;
@@ -1778,7 +1773,7 @@ body { background: radial-gradient(ellipse at 49% 43%, #eee2cd, #d1bea0); }
   font: 400 var(--type-detail)/1.45 var(--sans);
   letter-spacing: .04em;
 }
-.reading-anchor blockquote {
+.reading-anchor blockquote, .reading-anchor .reading-summary {
   margin: 3px 0 0;
   color: #6d3624;
   font: 400 var(--type-section)/1.5 var(--display);

@@ -141,21 +141,6 @@ async function editRecords(edit) {
   return update();
 }
 
-function updateActive(patch) {
-  const entry = activeRecord;
-  if (!entry) return Promise.resolve(false);
-  return editRecords(() => {
-    const latest = records[entry.id];
-    if (!latest) {
-      activeRecord = null;
-      return false;
-    }
-    Object.assign(latest, patch);
-    activeRecord = latest;
-    return persistRecords();
-  });
-}
-
 function notify(message) {
   clearTimeout(toastTimer);
   toast.textContent = message;
@@ -356,62 +341,12 @@ function signPoemLines(lot) {
   return lot.poem.trim().split(/\s+/u);
 }
 
-function localReadingQuote(lot, editorial) {
-  const lines = signPoemLines(lot);
-  const explanation = editorial.summary + editorial.plain;
-  let quote = lines[0];
-  let bestScore = -1;
-  for (const line of lines) {
-    const characters = Array.from(line.replace(/[^\p{Script=Han}]/gu, ''));
-    let score = 0;
-    characters.forEach((character, index) => {
-      if (explanation.includes(character)) score += 1;
-      if (index > 0 && explanation.includes(characters[index - 1] + character)) score += 4;
-    });
-    if (score > bestScore) {
-      bestScore = score;
-      quote = line;
-    }
+function offlineReflection(record, editorial) {
+  if (['health', 'children'].includes(record.category) ||
+      /病情|就医|诊断|吃药|停药|手术|怀孕|自杀|自残|起诉|合同纠纷|杠杆|买股票|卖股票|重仓|炒币/.test(record.question)) {
+    return '涉及健康、安全或重大决定时，请根据实际情况寻求适当的专业帮助。';
   }
-  return quote;
-}
-
-function localReading(record, lot, editorial) {
-  const { question, category } = record;
-  if (lot.id === 24 && /^(?:请问[，, ]*)?今年(?:能|会|可以)?(?:不能|不会)?(?:脱单|找到对象|遇到合适的人)吗?[？?。]*$/.test(question)) {
-    return {
-      quote: '到头方见事如麻',
-      plain: '你想知道今年有没有机会脱单。「事如麻」写的是越猜越理不清的局面。放到认识新的人这件事上，可以把注意力放在实际的来往：有没有机会见面、相处是否舒服、彼此是否愿意继续联系。签文里没有可以据此判断的时间点。',
-      advice: [
-        '这两周挑一次你本来就想参加的活动，给自己一个自然认识新人的机会。',
-        '如果已经在接触某个人，可以提一次具体邀约，看看对方是否愿意赴约或另约时间。'
-      ]
-    };
-  }
-
-  const quote = localReadingQuote(lot, editorial);
-  if (['health', 'children'].includes(category) ||
-      /病情|就医|诊断|吃药|停药|手术|怀孕|自杀|自残|起诉|合同纠纷|杠杆|买股票|卖股票|重仓|炒币/.test(question)) {
-    return {
-      quote,
-      plain: editorial.plain,
-      advice: ['写下你已经知道的情况和最想确认的问题，再向能提供专业帮助的人核实。']
-    };
-  }
-
-  const themes = {
-    career: '事业', study: '事业', wealth: '今日', relationship: '关系',
-    family: '生活', travel: '生活', lost: '生活'
-  };
-  const inferred = [
-    ['事业', /工作|求职|面试|考研|考试|同事|升职|调岗|团队|跳槽|转行|创业|项目|客户|学习/],
-    ['关系', /感情|脱单|约会|分手|复合|恋爱|朋友|家人|父母|伴侣|丈夫|妻子|沟通|争吵|吵架/],
-    ['生活', /日常|旅行|搬家|照顾|生活|作息|习惯|家务|休息|出门|丢了/]
-  ];
-  const theme = themes[category] ?? inferred.find(([, pattern]) => pattern.test(question))?.[0] ?? '今日';
-  const categoryLabel = QUESTION_CATEGORIES.get(category);
-  const bridge = categoryLabel ? `放到你所问的${categoryLabel}上，可以先从「${editorial.summary}」这个角度来想。` : '';
-  return { quote, plain: editorial.plain + bridge, advice: [editorial.themes[theme]] };
+  return editorial.themes['今日'];
 }
 
 function readingQuestion(record) {
@@ -467,7 +402,6 @@ function readingInterpretation(record, editorial) {
     </section>`;
   }
 
-  const reading = answer ?? localReading(record, SIGN_INDEX.get(record.signId), editorial);
   return `<section class="reading-section plain-reading">
     <div class="plain-reading-heading">
       ${heading}<span class="reading-source">${answer ? 'AI 解签' : '离线简读'}</span>
@@ -476,17 +410,18 @@ function readingInterpretation(record, editorial) {
       <p class="reading-source">${readingAIStatus(record)}</p>
       ${button('重试 AI 解签', 'ask-ai', 'text-link reading-retry-button')}
     </div>` : ''}
-    <figure class="reading-anchor">
+    ${answer ? `<figure class="reading-anchor">
       <figcaption>签文点题</figcaption>
-      <blockquote>${escapeText(reading.quote)}</blockquote>
-    </figure>
-    ${reading.plain.split(/\n+/u).map(paragraph => paragraph.trim()).filter(Boolean)
+      <blockquote>${escapeText(answer.quote)}</blockquote>
+    </figure>` : `<p class="reading-source">以下是这支签的通用解读。</p>
+    <div class="reading-anchor"><p class="reading-summary">${escapeText(editorial.summary)}</p></div>`}
+    ${(answer?.plain ?? editorial.plain).split(/\n+/u).map(paragraph => paragraph.trim()).filter(Boolean)
       .map(paragraph => `<p class="personal-reading">${escapeText(paragraph)}</p>`).join('')}
   </section>
   <section class="reading-section practical-advice">
-    <h2>可以考虑的做法</h2>
-    ${reading.advice.length === 1 ? `<p>${escapeText(reading.advice[0])}</p>`
-      : `<ol class="advice-steps">${reading.advice.map(item => `<li>${escapeText(item)}</li>`).join('')}</ol>`}
+    <h2>${answer ? '可以考虑的做法' : '读签提示'}</h2>
+    ${answer?.advice.length > 1 ? `<ol class="advice-steps">${answer.advice.map(item => `<li>${escapeText(item)}</li>`).join('')}</ol>`
+      : `<p>${escapeText(answer?.advice[0] ?? offlineReflection(record, editorial))}</p>`}
   </section>`;
 }
 
@@ -538,9 +473,8 @@ async function askAI(retry = false) {
 
   const generate = async () => {
     if (controller.signal.aborted) return;
-    refreshRecords();
-    const saved = records[record.id];
-    if (!sameReadingRecord(saved, record)) return;
+    const saved = await editRecords(() => records[record.id]);
+    if (controller.signal.aborted || !sameReadingRecord(saved, record)) return;
 
     const answer = saved.aiAnswer ?? await fetchAIReading(record, controller);
     await editRecords(() => {
@@ -716,6 +650,20 @@ function seekTemple(run, time) {
   }
 }
 
+function showSettledPoster(run) {
+  run.still.hidden = false;
+  run.video.hidden = true;
+}
+
+function prepareSettledPoster(run) {
+  if (run.still.hasAttribute('src')) return;
+  run.still.src = TEMPLE_SETTLED_POSTER;
+  run.still.decode().then(() => {
+    run.stillReady = true;
+    if (temple === run && run.stage === 'ritual-settled') showSettledPoster(run);
+  }).catch(() => {});
+}
+
 function requestForm() {
   const options = [...QUESTION_CATEGORIES].map(([value, label]) => `<label class="request-topic">
     <input class="sr-only" type="radio" name="category" value="${value}">
@@ -731,8 +679,10 @@ function requestForm() {
         </fieldset>
         <div class="request-question">
           <label for="request-question">想问的事 <span>选填</span></label>
-          <textarea id="request-question" name="question" maxlength="${QUESTION_MAX}" rows="4" aria-describedby="request-question-count${aiEnabled ? ' request-ai-note' : ''}" placeholder="例如：怎样准备下一次面试？"></textarea>
-          ${aiEnabled ? '<p class="request-ai-note" id="request-ai-note">展签时，所求会发送至解签服务。</p>' : ''}
+          <textarea id="request-question" name="question" maxlength="${QUESTION_MAX}" rows="4" aria-describedby="request-question-count request-ai-note" placeholder="例如：怎样准备下一次面试？"></textarea>
+          <p class="request-ai-note" id="request-ai-note">${aiEnabled
+            ? '展签时，所求与签诗会发送至 AI 解签服务。'
+            : '此版本提供签诗简读，所求保存在当前浏览器。'}</p>
           <span class="request-count" id="request-question-count">0 / ${QUESTION_MAX}</span>
         </div>
       </div>
@@ -865,6 +815,7 @@ function setTempleStage(run, stage) {
   }
 
   if (stage === 'contemplation') {
+    prepareSettledPoster(run);
     run.progress.innerHTML = ritualProgress('contemplation');
     delete navBack.dataset.go;
     navBack.dataset.action = 'temple-back-breath';
@@ -878,6 +829,7 @@ function setTempleStage(run, stage) {
 
   run.progress.innerHTML = ritualProgress('shake');
   if (stage === 'ritual-drawing') {
+    prepareSettledPoster(run);
     navBack.dataset.go = 'contemplation';
     run.title.textContent = '摇签';
     run.subtitle.textContent = '默念所求，静候落签。';
@@ -893,12 +845,9 @@ function setTempleStage(run, stage) {
   run.video.pause();
   run.title.textContent = '签已落定';
   run.subtitle.hidden = true;
-  if (reduced() || run.mediaUnavailable || !run.video.hasAttribute('src')) {
-    run.still.src = TEMPLE_SETTLED_POSTER;
-    run.still.hidden = false;
-    run.video.hidden = true;
-  } else if (!run.landedTap) {
-    seekTemple(run, TEMPLE_CUES.settledAt);
+  prepareSettledPoster(run);
+  if (run.stillReady || reduced() || run.mediaUnavailable || !run.video.hasAttribute('src')) {
+    showSettledPoster(run);
   }
   if (activeRecord) {
     run.actions.innerHTML = lotusAction('展开签文', 'expand');
@@ -972,28 +921,24 @@ function templeMediaFailed(run) {
   run.video.pause();
   if (run.stage === 'incense-playing') setTempleStage(run, 'breathing');
   if (run.stage === 'ritual-drawing') finishTempleDraw(run);
-  if (run.stage === 'ritual-settled') setTempleStage(run, 'ritual-settled');
+  if (run.stage === 'ritual-settled') showSettledPoster(run);
 }
 
 async function finishTempleDraw(run) {
   if (temple !== run || run.stage !== 'ritual-drawing' || run.saving) return;
   run.saving = true;
-  cancelAnimationFrame(run.raf);
-  run.raf = 0;
-  run.video.pause();
   const entry = makeRecord(randomLot(), dayKey(), {
     question: intention.question,
     category: intention.category
   });
+  activeRecord = entry;
+  setTempleStage(run, 'ritual-settled');
+
   const saved = await editRecords(() => {
-    if (temple !== run) return false;
     records[entry.id] = entry;
     return persistRecords();
   });
-  if (temple !== run) return;
-  activeRecord = entry;
-  setTempleStage(run, 'ritual-settled');
-  if (!saved) notify('暂时无法保存，请先读完这支签。');
+  if (!saved && temple === run) notify('暂时无法保存，请先读完这支签。');
 }
 
 function mountTemple(initialStage) {
@@ -1012,6 +957,7 @@ function mountTemple(initialStage) {
     actions: element.querySelector('.temple-actions'),
     sublinks: element.querySelector('.temple-sublinks'),
     landedTap: false,
+    stillReady: false,
     mediaUnavailable: false,
     saving: false,
     raf: 0,
@@ -1707,13 +1653,20 @@ function settle(run) {
 }
 
 async function expandLot() {
-  if (!activeRecord) return;
-  const from = currentPage;
-  const saved = activeRecord.opened || await updateActive({ opened: true });
-  if (currentPage !== from) return;
-  if (activeRecord) go('sign');
-  else enterContemplation();
-  if (!saved) notify('暂时无法保存打开状态。');
+  const entry = activeRecord;
+  if (!entry) return;
+  const opening = entry.opened || editRecords(() => {
+    const latest = records[entry.id];
+    if (!latest) return false;
+    latest.opened = true;
+    return persistRecords();
+  });
+  go('sign');
+
+  const saved = await opening;
+  if (currentPage !== 'sign' || activeRecord?.id !== entry.id) return;
+  if (saved) activeRecord.opened = true;
+  else notify('暂时无法保存打开状态。');
 }
 
 function showConfirmation(text, action, label) {

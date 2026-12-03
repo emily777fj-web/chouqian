@@ -6,7 +6,7 @@
 
 ## 在线体验
 
-[打开莲下问签](https://emily777fj-web.github.io/chouqian/)。静态网页支持摇签、签册与白话简读。
+[打开莲下问签](https://emily777fj-web.github.io/chouqian/)。静态网页支持摇签、签册及按签诗整理的白话简读。AI 解签可通过下文的本地服务使用。
 
 ## 本地运行
 
